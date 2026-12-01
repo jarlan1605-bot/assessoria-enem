@@ -5,6 +5,7 @@
 // - Cada mensagem é registrada em envios_whatsapp e nunca é enviada duas vezes.
 // Variáveis no Vercel: SUPABASE_SERVICE_ROLE_KEY, WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, CRON_SECRET.
 import { createClient } from '@supabase/supabase-js'
+import { enviarRelatoriosDoDia } from './_relatorio.js'
 import { pixCopiaECola } from '../pix.js'
 import { mpConfigurado, pixDaMensalidade, conferirPagamento, urlDoSite } from './_mercadopago.js'
 
@@ -161,9 +162,12 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     if (!process.env.CRON_SECRET || token !== process.env.CRON_SECRET) return responder(res, 401, { erro: 'Não autorizado.' })
     const pix = await conferirPendentes(admin)
-    if (!WA_TOKEN || !WA_PHONE_ID) return responder(res, 200, { pix, whatsapp: 'não configurado' })
+    // relatórios para os pais (quem tem envio marcado para hoje)
+    let relatorios
+    try { relatorios = await enviarRelatoriosDoDia(admin) } catch (e) { relatorios = { erro: e.message } }
+    if (!WA_TOKEN || !WA_PHONE_ID) return responder(res, 200, { pix, relatorios, whatsapp: 'não configurado' })
     const r = await rodar(admin, { urlSite: urlDoSite(req) })
-    return responder(res, 200, { pix, ...r })
+    return responder(res, 200, { pix, relatorios, ...r })
   }
 
   // 2) Botões do site (só o CEO): testar, simular e rodar agora

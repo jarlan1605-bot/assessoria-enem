@@ -85,7 +85,7 @@ export default function Demo() {
   }
   const completo = tela === 'hoje-completo'
   return (
-    <div className="app"><div className="layout"><main className="conteudo" style={{ maxWidth: 820, margin: '0 auto', padding: 16 }}>
+    <div className="app"><div className="layout" style={{ display: "block" }}><main className="conteudo" style={{ maxWidth: 820, margin: '0 auto', padding: 16 }}>
       {(tela === 'hoje' || completo) && (
         <HojeVisao
           dados={completo ? { ...d, resumo: { ...d.resumo, questoes: 31, foco_min: 50, blocos: d.resumo.blocos.map((b) => ({ ...b, status: 'feito' })) }, ofensiva: { ...d.ofensiva, hoje_contou: true, atual: 13 } } : d}

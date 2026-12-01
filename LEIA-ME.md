@@ -41,6 +41,8 @@ Rode, **nesta ordem**, os arquivos que ainda não rodou. Cada um só acrescenta 
 15. `gamificacao.sql` ← o novo: tela **Hoje** (missões do dia e ofensiva), **Foco** (pomodoro e ranking de horas), **Listas de questões**, **Minha pasta**, **Minhas conquistas** e o botão de WhatsApp. Precisa do `xp.sql` e do `questoes.sql` antes.
 16. `seguranca_2026_11.sql` (endurecimento de segurança e desempenho; já aplicado)
 17. `hora_do_foco.sql` ← o novo: cronômetro **Hora do foco** no topo do site, com XP por dia (1h = 16 · 5h = 130 · 10h = 460). Já aplicado.
+18. `feedbacks.sql` (formulário público /feedback). Já aplicado.
+19. `relatorio_pais.sql` ← o novo: relatório para os pais (aba Relatório) e e-mail automático para o responsável. Já aplicado. O envio usa o Gmail (`GMAIL_USUARIO` e `GMAIL_SENHA_APP`) e roda no agendamento diário.
 
 ### 2) GitHub → enviar os arquivos
 **Add file → Upload files**, selecione todos os arquivos soltos desta pasta e clique em **Commit changes**. Os arquivos com o mesmo nome são substituídos.

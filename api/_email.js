@@ -96,3 +96,33 @@ export async function enviarBoasVindas({ para, nome, email, senha, papel = 'alun
     return false
   }
 }
+
+// ---------------------------------------------------------------------------
+// Envio genérico (relatório para os pais etc.): Gmail se configurado, senão Resend.
+// Devolve { ok, erro } e nunca lança erro.
+export async function enviarEmail({ para, assunto, html, texto = '', responderPara = '' }) {
+  const lista = (Array.isArray(para) ? para : [para]).map((e) => String(e || '').trim()).filter(Boolean)
+  if (!lista.length) return { ok: false, erro: 'Sem destinatário.' }
+  if (GMAIL_USUARIO && GMAIL_SENHA) {
+    try {
+      const nodemailer = (await import('nodemailer')).default
+      const t = nodemailer.createTransport({ service: 'gmail', auth: { user: GMAIL_USUARIO, pass: GMAIL_SENHA } })
+      await t.sendMail({ from: `Assessoria J&C <${GMAIL_USUARIO}>`, to: lista.join(', '), subject: assunto, html, text: texto, ...(responderPara ? { replyTo: responderPara } : {}) })
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, erro: 'Gmail: ' + e.message }
+    }
+  }
+  if (!CHAVE) return { ok: false, erro: 'Nenhum envio de e-mail configurado (GMAIL_USUARIO e GMAIL_SENHA_APP no Vercel).' }
+  try {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${CHAVE}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: DE, to: lista, subject: assunto, html, text: texto, ...(responderPara ? { reply_to: responderPara } : {}) }),
+    })
+    if (!r.ok) return { ok: false, erro: 'Resend: ' + r.status + ' ' + (await r.text().catch(() => '')) }
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, erro: 'Resend: ' + e.message }
+  }
+}

@@ -102,7 +102,7 @@ export default function Login({ onVoltar }) {
             </button>
           </form>
           <p className="suave pequeno centro">Use o e-mail e a senha que seu mentor enviou.</p>
-          <p className="centro pequeno"><button type="button" className="link" onClick={esqueci}>Esqueci minha senha</button></p>
+          <p className="centro pequeno"><button type="button" className="link" onClick={esqueci}>Esqueci minha senha</button> · <a href="/privacidade">Privacidade</a></p>
           {onVoltar && (
             <p className="centro pequeno" style={{ marginTop: 8 }}>
               <button type="button" className="link" onClick={onVoltar}>← Conhecer a mentoria</button>

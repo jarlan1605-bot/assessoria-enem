@@ -10,6 +10,16 @@ const CHAVE_SECRETA = process.env.SUPABASE_SERVICE_ROLE_KEY
 const responder = (res, status, corpo) => res.status(status).json(corpo)
 const emailValido = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)
 
+// Mesma regra de senha do site (senha.js)
+function problemaSenha(s) {
+  s = String(s || '')
+  if (s.length < 8) return 'A senha precisa ter pelo menos 8 caracteres.'
+  if (!/[A-Za-zÀ-ÿ]/.test(s) || !/\d/.test(s)) return 'Use letras e números na senha.'
+  if (/^(.)\1+$/.test(s) || /^(12345678|password|senha123|abc12345|qwerty12)/i.test(s)) return 'Essa senha é fácil demais de adivinhar.'
+  return ''
+}
+const auditar = (admin, quem, acao, alvo, detalhe = {}) => admin.from('auditoria').insert({ quem, acao, alvo, detalhe }).then(() => {}, () => {})
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return responder(res, 405, { erro: 'Método não permitido.' })
   if (!URL_SUPABASE || !CHAVE_SECRETA) {
@@ -48,7 +58,7 @@ export default async function handler(req, res) {
 
       if (!nome) return responder(res, 400, { erro: 'Coloque o nome.' })
       if (!emailValido(email)) return responder(res, 400, { erro: 'E-mail inválido.' })
-      if (senha.length < 6) return responder(res, 400, { erro: 'A senha precisa ter pelo menos 6 caracteres.' })
+      if (problemaSenha(senha)) return responder(res, 400, { erro: problemaSenha(senha) })
 
       let mentorId = null
       if (papel === 'aluno') {
@@ -86,6 +96,7 @@ export default async function handler(req, res) {
         const { data: m } = await admin.from('perfis').select('nome').eq('id', mentorId).single()
         mentorNome = m?.nome || ''
       }
+      await auditar(admin, quem.id, 'conta:criou_' + papel, id, { email })
       const emailEnviado = await enviarBoasVindas({ para: email, nome, email, senha, papel, assessor: mentorNome })
       return responder(res, 200, { ok: true, id, emailEnviado })
     }
@@ -94,7 +105,7 @@ export default async function handler(req, res) {
     if (corpo.acao === 'senha') {
       const senha = String(corpo.senha || '')
       if (!corpo.id) return responder(res, 400, { erro: 'Pessoa não informada.' })
-      if (senha.length < 6) return responder(res, 400, { erro: 'A senha precisa ter pelo menos 6 caracteres.' })
+      if (problemaSenha(senha)) return responder(res, 400, { erro: problemaSenha(senha) })
       if (!ehCeo) {
         const { data: alvo } = await admin.from('perfis').select('papel, mentor_id').eq('id', corpo.id).single()
         if (alvo?.papel !== 'aluno' || alvo.mentor_id !== quem.id) {
@@ -103,6 +114,7 @@ export default async function handler(req, res) {
       }
       const { error } = await admin.auth.admin.updateUserById(corpo.id, { password: senha, user_metadata: { trocar_senha: true } })
       if (error) return responder(res, 400, { erro: 'Não foi possível trocar a senha: ' + error.message })
+      await auditar(admin, quem.id, 'conta:redefiniu_senha', corpo.id)
       return responder(res, 200, { ok: true })
     }
 
@@ -113,8 +125,10 @@ export default async function handler(req, res) {
       if (corpo.id === quem.id) return responder(res, 400, { erro: 'Você não pode remover a própria conta.' })
       const { data: alvo } = await admin.from('perfis').select('papel').eq('id', corpo.id).single()
       if (alvo?.papel === 'ceo') return responder(res, 400, { erro: 'Não é possível remover um CEO por aqui.' })
+      const { data: dadosAlvo } = await admin.from('perfis').select('email, papel').eq('id', corpo.id).maybeSingle()
       const { error } = await admin.auth.admin.deleteUser(corpo.id)
       if (error) return responder(res, 400, { erro: 'Não foi possível remover: ' + error.message })
+      await auditar(admin, quem.id, 'conta:removeu_' + (dadosAlvo?.papel || 'conta'), null, { conta_removida: corpo.id })
       return responder(res, 200, { ok: true })
     }
 

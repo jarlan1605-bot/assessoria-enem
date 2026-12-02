@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from './supabase'
+import { problemaSenha } from './senha'
 
 export default function TrocarSenha({ onFechar, obrigatoria = false }) {
   const [senha, setSenha] = useState('')
@@ -10,7 +11,8 @@ export default function TrocarSenha({ onFechar, obrigatoria = false }) {
 
   async function salvar(e) {
     e.preventDefault()
-    if (senha.length < 6) return setMsg('A senha precisa ter pelo menos 6 caracteres.')
+    const problema = problemaSenha(senha)
+    if (problema) return setMsg(problema)
     if (senha !== confirma) return setMsg('As duas senhas não são iguais.')
     setSalvando(true)
     const { error } = await supabase.auth.updateUser({ password: senha, data: { trocar_senha: false } })

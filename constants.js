@@ -14,6 +14,7 @@ import aula8 from './aula-8.jpg'
 export const NOME_SITE = 'Assessoria J&C'
 export const NOME_MENTOR = 'Jarlan'
 export const INSTAGRAM = 'jarlanamed' // sem o @; deixe '' para esconder
+export const EMAIL_PRIVACIDADE = '' // e-mail para assuntos de privacidade (LGPD); vazio = usa o Instagram e o botão Meus dados
 
 // Sua foto: arquivos foto-mentor.jpg e foto-perfil.jpg (troque mantendo o nome).
 // Enquanto não houver foto, aparecem as iniciais.

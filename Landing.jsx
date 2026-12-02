@@ -294,6 +294,7 @@ export default function Landing({ onEntrar }) {
       <footer className="lp-rodape">
         <span>{NOME_SITE} · {NOME_MENTOR} & {NOME_SOCIA}</span>
         <button className="lp-link" onClick={onEntrar}>Área do aluno</button>
+        <a className="lp-link" href="/privacidade">Política de Privacidade</a>
       </footer>
 
       {inscricao && (

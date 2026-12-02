@@ -70,6 +70,7 @@ export default async function handler(req, res) {
       if (!emailValido(email)) return responder(res, 400, { erro: 'Coloque um e-mail válido. É com ele que você vai entrar na plataforma.' })
       if (zap.length < 10 || zap.length > 13) return responder(res, 400, { erro: 'Coloque um WhatsApp com DDD.' })
       if (!texto(corpo.situacao, 60)) return responder(res, 400, { erro: 'Conte em que fase dos estudos você está.' })
+      if (corpo.aceite !== true) return responder(res, 400, { erro: 'Para continuar, aceite a Política de Privacidade.' })
 
       // Proteção contra robôs: no máximo 3 inscrições do mesmo WhatsApp por hora e 30 inscrições novas no site a cada 10 minutos
       const umaHora = new Date(Date.now() - 3600e3).toISOString()
@@ -91,6 +92,7 @@ export default async function handler(req, res) {
         cidade: texto(corpo.cidade, 80), situacao: texto(corpo.situacao, 60), curso: texto(corpo.curso, 80),
         dificuldade: texto(corpo.dificuldade, 120), como_conheceu: texto(corpo.como_conheceu, 60),
         responsavel: texto(corpo.responsavel, 100), mensagem: texto(corpo.mensagem, 600),
+        aceite_em: new Date().toISOString(), aceite_versao: '2026-12',
         ...(preferido ? { mentor_preferido: preferido } : {}),
       }
 

@@ -162,12 +162,15 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     if (!process.env.CRON_SECRET || token !== process.env.CRON_SECRET) return responder(res, 401, { erro: 'Não autorizado.' })
     const pix = await conferirPendentes(admin)
+    // LGPD: limpa o que não precisa mais ser guardado (inscrições antigas, históricos)
+    let privacidade
+    try { privacidade = (await admin.rpc('limpeza_privacidade')).data } catch (e) { privacidade = { erro: e.message } }
     // relatórios para os pais (quem tem envio marcado para hoje)
     let relatorios
     try { relatorios = await enviarRelatoriosDoDia(admin) } catch (e) { relatorios = { erro: e.message } }
-    if (!WA_TOKEN || !WA_PHONE_ID) return responder(res, 200, { pix, relatorios, whatsapp: 'não configurado' })
+    if (!WA_TOKEN || !WA_PHONE_ID) return responder(res, 200, { pix, relatorios, privacidade, whatsapp: 'não configurado' })
     const r = await rodar(admin, { urlSite: urlDoSite(req) })
-    return responder(res, 200, { pix, relatorios, ...r })
+    return responder(res, 200, { pix, relatorios, privacidade, ...r })
   }
 
   // 2) Botões do site (só o CEO): testar, simular e rodar agora

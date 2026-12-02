@@ -59,3 +59,6 @@ alter table public.interessados add column if not exists aceite_versao text;
 -- apaga histórico de envios de relatório após 2 anos e auditoria após 5 anos, fecha cronômetros esquecidos.
 -- _auditar_mudanca(): gatilho que registra mudanças em responsaveis e contratos.
 -- (definições completas na migração "lgpd_privacidade" do Supabase: Dashboard → Database → Migrations)
+
+-- Função temporária de importação de questões (criada para a trilha) estava aberta para qualquer pessoa: fechada.
+revoke execute on function public.importar_questoes_tmp(text, jsonb) from public, anon, authenticated;

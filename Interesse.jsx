@@ -5,7 +5,7 @@ const CURSOS = ['Medicina', 'Direito', 'Engenharias', 'Odontologia', 'Psicologia
 const DIFICULDADES = ['Matemática', 'Natureza', 'Redação', 'Linguagens', 'Humanas', 'Organizar a rotina']
 const CANAIS = ['Instagram', 'Indicação de amigo', 'TikTok', 'Google', 'Outro']
 
-const VAZIO = { nome: '', whatsapp: '', email: '', idade: '', cidade: '', situacao: '', curso: '', dificuldade: [], como_conheceu: '', responsavel: '', mensagem: '', site: '' }
+const VAZIO = { nome: '', whatsapp: '', email: '', idade: '', cidade: '', situacao: '', curso: '', dificuldade: [], como_conheceu: '', responsavel: '', mensagem: '', site: '', aceite: false }
 
 // Formulário da página de apresentação: inscrição de 2027 com pagamento pelo Mercado Pago
 const RASCUNHO = 'inscricaoJC_form'
@@ -31,6 +31,7 @@ export default function FormInteresse({ assessor = null, onTirarAssessor }) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) return setEstado({ tipo: 'erro', texto: 'Coloque um e-mail válido. É com ele que você vai entrar na plataforma.' })
     if (zap.length < 10 || zap.length > 13) return setEstado({ tipo: 'erro', texto: 'Coloque um WhatsApp com DDD, por exemplo (84) 99999-9999.' })
     if (!f.situacao) return setEstado({ tipo: 'erro', texto: 'Conte em que fase dos estudos você está.' })
+    if (!f.aceite) return setEstado({ tipo: 'erro', texto: 'Para continuar, aceite a Política de Privacidade.' })
     setEstado({ tipo: 'enviando', texto: '' })
     try {
       const r = await fetch('/api/inscricao', {
@@ -134,6 +135,10 @@ export default function FormInteresse({ assessor = null, onTirarAssessor }) {
             <label>Quer contar algo? (opcional)<textarea rows={3} value={f.mensagem} onChange={(e) => muda('mensagem', e.target.value)} maxLength={600} placeholder="Sua meta, sua rotina, suas dúvidas…" /></label>
             <label className="lp-escondido" aria-hidden="true">Site<input tabIndex={-1} autoComplete="off" value={f.site} onChange={(e) => muda('site', e.target.value)} /></label>
 
+            <label className="lp-aceite">
+              <input type="checkbox" checked={f.aceite} onChange={(e) => muda('aceite', e.target.checked)} />
+              <span>Li e aceito a <a href="/privacidade" target="_blank" rel="noreferrer">Política de Privacidade</a>. Se o aluno for menor de 18 anos, sou o responsável ou tenho a autorização dele para enviar estes dados.</span>
+            </label>
             {estado.tipo === 'erro' && <p className="lp-form-erro" role="alert">{estado.texto}</p>}
             <button className="lp-botao lp-botao-cheio lp-form-enviar" disabled={estado.tipo === 'enviando' || estado.tipo === 'indo'}>
               {estado.tipo === 'enviando' ? 'Preparando o pagamento…' : estado.tipo === 'indo' ? 'Abrindo o Mercado Pago…' : 'Garantir a vaga por R$ 1.800 →'}

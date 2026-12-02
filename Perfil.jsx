@@ -1,5 +1,5 @@
 import { FormMentor } from './Mentores'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import { enviarFoto, removerFoto } from './foto'
 import Avatar from './Avatar'
@@ -123,6 +123,8 @@ export default function Perfil({ perfil, onAtualizado, onTrocarSenha, onFechar }
           <VitrineMentor perfil={perfil} onAtualizado={onAtualizado} />
         )}
 
+        {perfil.papel === 'aluno' && <MeusDados perfil={perfil} />}
+
         <div className="linha-botoes perfil-rodape">
           <button className="botao fantasma" onClick={onTrocarSenha}>🔒 Trocar senha</button>
           <button className="botao" onClick={onFechar}>Fechar</button>
@@ -170,5 +172,56 @@ function VitrineMentor({ perfil, onAtualizado }) {
       </div>
       <FormMentor mentor={perfil} mostrarNome={false} onSalvo={onAtualizado} />
     </div>
+  )
+}
+
+// LGPD: o aluno baixa uma cópia dos seus dados e pede correção ou exclusão
+const STATUS = { aberta: 'em análise', concluida: 'concluído', recusada: 'recusado' }
+const TIPOS = { exclusao: 'Exclusão da conta', correcao: 'Correção de dados', informacao: 'Informação' }
+function MeusDados({ perfil }) {
+  const [pedidos, setPedidos] = useState([])
+  const [msg, setMsg] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const carregar = () => supabase.from('solicitacoes_privacidade').select('tipo, status, resposta, criado_em').eq('aluno_id', perfil.id).order('criado_em', { ascending: false }).limit(5).then(({ data }) => setPedidos(data ?? []))
+  useEffect(() => { carregar() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function baixar() {
+    setOcupado(true)
+    const { data, error } = await supabase.rpc('meus_dados')
+    setOcupado(false)
+    if (error) return setMsg('Não foi possível gerar o arquivo agora.')
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `meus-dados-assessoria-jc-${new Date().toISOString().slice(0, 10)}.json`
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 3000)
+    setMsg('Pronto! O arquivo com os seus dados foi baixado.')
+  }
+  async function pedir(tipo) {
+    const texto = tipo === 'exclusao'
+      ? window.prompt('Tem certeza? A exclusão apaga a sua conta e o seu histórico de estudos. Se quiser, conte o motivo:', '')
+      : window.prompt(tipo === 'correcao' ? 'Qual dado está errado e qual é o certo?' : 'O que você quer saber sobre os seus dados?', '')
+    if (texto === null) return
+    const { error } = await supabase.rpc('solicitar_privacidade', { p_tipo: tipo, p_mensagem: texto })
+    setMsg(error ? (error.message.includes('vários pedidos') ? error.message : 'Não foi possível enviar o pedido.') : 'Pedido enviado. A equipe responde em até 15 dias.')
+    carregar()
+  }
+  return (
+    <details className="meus-dados">
+      <summary>🔐 Meus dados e privacidade</summary>
+      <p className="suave pequeno">Pela LGPD, você pode ver, corrigir, baixar ou pedir a exclusão dos seus dados. <a href="/privacidade" target="_blank" rel="noreferrer">Política de Privacidade</a></p>
+      <div className="linha-botoes" style={{ justifyContent: 'flex-start' }}>
+        <button className="botao pequeno" onClick={baixar} disabled={ocupado}>{ocupado ? 'Gerando…' : '⬇ Baixar meus dados'}</button>
+        <button className="botao pequeno" onClick={() => pedir('correcao')}>Corrigir um dado</button>
+        <button className="botao fantasma pequeno" onClick={() => pedir('exclusao')}>Pedir exclusão da conta</button>
+      </div>
+      {msg && <p className="suave pequeno" role="status">{msg}</p>}
+      {pedidos.length > 0 && (
+        <ul className="meus-pedidos">
+          {pedidos.map((p, i) => <li key={i}><b>{TIPOS[p.tipo]}</b> · {new Date(p.criado_em).toLocaleDateString('pt-BR')} · {STATUS[p.status]}{p.resposta ? ` — ${p.resposta}` : ''}</li>)}
+        </ul>
+      )}
+    </details>
   )
 }

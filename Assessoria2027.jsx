@@ -116,6 +116,7 @@ export default function Assessoria2027() {
       <footer className="as-rodape">
         <span>{NOME_SITE} · @jarlanamed</span>
         <a href="/">Voltar ao início</a>
+        <a href="/privacidade">Política de Privacidade</a>
       </footer>
     </div>
   )

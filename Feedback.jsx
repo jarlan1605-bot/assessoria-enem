@@ -84,7 +84,7 @@ export default function Feedback() {
 
             {estado.tipo === 'erro' && <p className="erro" role="alert">{estado.texto}</p>}
             <button className="botao lima grande fb-enviar" disabled={estado.tipo === 'enviando'}>{estado.tipo === 'enviando' ? 'Enviando…' : 'Enviar feedback'}</button>
-            <p className="suave pequeno centro">{f.anonimo ? 'Sem nome, sem e-mail: ninguém sabe quem respondeu.' : 'Só a coordenação da assessoria vê as respostas.'}</p>
+            <p className="suave pequeno centro">{f.anonimo ? 'Sem nome, sem e-mail: ninguém sabe quem respondeu.' : 'Só a coordenação da assessoria vê as respostas.'} <a href="/privacidade">Privacidade</a></p>
           </form>
         )}
       </main>

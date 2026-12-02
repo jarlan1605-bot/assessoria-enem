@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
+import { gerarSenha, problemaSenha } from './senha'
 import { NOME_SITE } from './constants'
 import { MESES, inicioDoMes, somarMeses } from './agenda'
 import Avatar from './Avatar'
@@ -24,14 +25,6 @@ async function api(acao, dados) {
   return json
 }
 
-function gerarSenha() {
-  const letras = 'abcdefghjkmnpqrstuvwxyz'
-  const nums = '23456789'
-  let s = ''
-  for (let i = 0; i < 5; i++) s += letras[Math.floor(Math.random() * letras.length)]
-  for (let i = 0; i < 3; i++) s += nums[Math.floor(Math.random() * nums.length)]
-  return s.charAt(0).toUpperCase() + s.slice(1)
-}
 
 const dataBR = (iso) => (iso ? iso.split('-').reverse().join('/') : '—')
 
@@ -120,8 +113,10 @@ export default function Equipe({ meuId, ehCeo = true, onMudou }) {
   }
 
   async function redefinirSenha(p) {
-    const nova = window.prompt(`Nova senha para ${p.nome || p.email} (mínimo 6 caracteres):`, gerarSenha())
+    const nova = window.prompt(`Nova senha para ${p.nome || p.email} (mínimo 8, com letras e números):`, gerarSenha())
     if (nova === null) return
+    const problema = problemaSenha(nova)
+    if (problema) return setErro(problema)
     try {
       await api('senha', { id: p.id, senha: nova })
       setErro('')
@@ -361,6 +356,8 @@ function FormCadastro({ tipoInicial, mentores, meuId, ehCeo, onFechar, onCriado 
 
   async function salvar(e) {
     e.preventDefault()
+    const problema = problemaSenha(senha)
+    if (problema) return setErro(problema)
     setSalvando(true)
     setErro('')
     try {
@@ -400,7 +397,7 @@ function FormCadastro({ tipoInicial, mentores, meuId, ehCeo, onFechar, onCriado 
         <label className="largo-2">
           Senha inicial
           <div className="linha-campo">
-            <input value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={6} />
+            <input value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={8} />
             <button type="button" className="botao fantasma pequeno" onClick={() => setSenha(gerarSenha())}>gerar outra</button>
           </div>
         </label>

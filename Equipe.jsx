@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
 import { gerarSenha, problemaSenha } from './senha'
+import { useTurma, AbasTurma, OPCOES_TURMA } from './Turmas'
 import { NOME_SITE } from './constants'
 import { MESES, inicioDoMes, somarMeses } from './agenda'
 import Avatar from './Avatar'
@@ -71,7 +72,9 @@ export default function Equipe({ meuId, ehCeo = true, onMudou }) {
     () => pessoas.filter((p) => p.papel === 'mentor' || p.papel === 'ceo').sort((a, b) => (a.id === meuId ? -1 : b.id === meuId ? 1 : (a.nome || '').localeCompare(b.nome || ''))),
     [pessoas, meuId]
   )
-  const alunos = useMemo(() => pessoas.filter((p) => p.papel === 'aluno' && (ehCeo || p.mentor_id === meuId)), [pessoas, ehCeo, meuId])
+  const todosAlunos = useMemo(() => pessoas.filter((p) => p.papel === 'aluno' && (ehCeo || p.mentor_id === meuId)), [pessoas, ehCeo, meuId])
+  const { turma, mudar: mudarTurma, filtrar: filtrarTurma } = useTurma(todosAlunos)
+  const alunos = filtrarTurma(todosAlunos)
   const suspensos = alunos.filter((a) => a.suspenso).length
 
   const inicioMesISO = mes.toISOString().slice(0, 10)
@@ -93,6 +96,12 @@ export default function Equipe({ meuId, ehCeo = true, onMudou }) {
   const nomeMentor = (id) => {
     const m = mentores.find((x) => x.id === id)
     return m ? (m.id === meuId ? 'Você' : m.nome || m.email) : 'Sem mentor'
+  }
+
+  async function mudarTurmaDoAluno(aluno, nova) {
+    const { error } = await supabase.from('perfis').update({ turma: nova }).eq('id', aluno.id)
+    if (error) return setErro('Não foi possível mudar a turma: ' + error.message)
+    setPessoas((l) => l.map((p) => (p.id === aluno.id ? { ...p, turma: nova } : p)))
   }
 
   const alunosVisiveis = alunos.filter((a) => {
@@ -266,8 +275,9 @@ export default function Equipe({ meuId, ehCeo = true, onMudou }) {
       )}
 
       <div className="cartao">
+        <AbasTurma alunos={todosAlunos} turma={turma} onMudar={mudarTurma} />
         <div className="alunos-topo">
-          <h2 style={{ margin: 0 }}>Alunos</h2>
+          <h2 style={{ margin: 0 }}>Alunos{turma !== 'todas' ? ` · Turma ${turma}` : ''}</h2>
           <div className="alunos-filtros">
             <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome ou e-mail" />
             {ehCeo && (
@@ -294,6 +304,7 @@ export default function Equipe({ meuId, ehCeo = true, onMudou }) {
                   <th>Aluno</th>
                   <th>Acesso</th>
                   {ehCeo && <th>Mentor</th>}
+                  <th>Turma</th>
                   <th className="num">Aulas/mês</th>
                   <th>Último simulado</th>
                   <th></th>
@@ -326,6 +337,11 @@ export default function Equipe({ meuId, ehCeo = true, onMudou }) {
                         </select>
                       </td>
                     )}
+                    <td>
+                      <select className="turma-select" value={a.turma || 2026} onChange={(e) => mudarTurmaDoAluno(a, Number(e.target.value))} aria-label={`Turma de ${a.nome || a.email}`}>
+                        {OPCOES_TURMA.map((t) => <option key={t} value={t}>{t}</option>)}
+                      </select>
+                    </td>
                     <td className="num">{a.limite_mensal ?? '—'}</td>
                     <td>{dataBR(ultimoSimulado[a.id])}</td>
                     <td className="acoes-tabela">
@@ -351,6 +367,7 @@ function FormCadastro({ tipoInicial, mentores, meuId, ehCeo, onFechar, onCriado 
   const [senha, setSenha] = useState(gerarSenha())
   const [mentorId, setMentorId] = useState(meuId)
   const [limite, setLimite] = useState(4)
+  const [turmaNova, setTurmaNova] = useState(2027)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
 
@@ -368,6 +385,7 @@ function FormCadastro({ tipoInicial, mentores, meuId, ehCeo, onFechar, onCriado 
         senha,
         mentor_id: papel === 'aluno' ? mentorId : undefined,
         limite_mensal: papel === 'aluno' ? Number(limite) : undefined,
+        turma: papel === 'aluno' ? Number(turmaNova) : undefined,
       })
       onCriado({ nome: nome.trim(), email: email.trim().toLowerCase(), senha, papel, emailEnviado: r?.emailEnviado })
     } catch (err) {
@@ -411,6 +429,12 @@ function FormCadastro({ tipoInicial, mentores, meuId, ehCeo, onFechar, onCriado 
                 </select>
               </label>
             )}
+            <label>
+              Turma (ano do ENEM)
+              <select value={turmaNova} onChange={(e) => setTurmaNova(Number(e.target.value))}>
+                {OPCOES_TURMA.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </label>
             <label>
               Aulas por mês
               <input type="number" min="0" max="60" value={limite} onChange={(e) => setLimite(e.target.value)} />

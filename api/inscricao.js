@@ -187,7 +187,7 @@ export default async function handler(req, res) {
         return responder(res, 400, { erro: ja ? 'Já existe uma conta com esse e-mail. Fale com a gente pelo WhatsApp que a gente resolve.' : 'Não foi possível criar a conta: ' + error.message })
       }
       const id = criado.user.id
-      const { error: erroPerfil } = await admin.from('perfis').upsert({ id, nome: ins.nome.slice(0, 80), email: ins.email, papel: 'aluno', mentor_id: escolhido.id })
+      const { error: erroPerfil } = await admin.from('perfis').upsert({ id, nome: ins.nome.slice(0, 80), email: ins.email, papel: 'aluno', mentor_id: escolhido.id, turma: 2027 })
       if (erroPerfil) {
         await admin.auth.admin.deleteUser(id)
         await admin.from('interessados').update({ mentor_id: null }).eq('id', ins.id)

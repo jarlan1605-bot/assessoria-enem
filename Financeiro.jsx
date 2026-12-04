@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useTurma, AbasTurma } from './Turmas'
 import { supabase } from './supabase'
 import { MESES, inicioDoMes, somarMeses, hojeISO } from './agenda'
 import Avatar from './Avatar'
@@ -35,7 +36,7 @@ export default function Financeiro({ meuId }) {
   const carregar = useCallback(async () => {
     const desde = new Date(Date.now() - 70 * 86400000).toISOString()
     const [p, c, r, m, cfg, ev] = await Promise.all([
-      supabase.from('perfis').select('id, nome, email, papel, mentor_id, foto_url').order('nome'),
+      supabase.from('perfis').select('id, nome, email, papel, mentor_id, foto_url, turma').order('nome'),
       supabase.from('contratos').select('*'),
       supabase.from('repasses').select('*'),
       supabase.from('mensalidades').select('*').order('vencimento', { ascending: false }),
@@ -59,7 +60,10 @@ export default function Financeiro({ meuId }) {
   }, [carregar])
 
   const diasAntes = config?.dias_antes ?? 3
-  const alunos = pessoas.filter((p) => p.papel === 'aluno')
+  const todosAlunos = pessoas.filter((p) => p.papel === 'aluno')
+  const { turma, mudar: mudarTurma, filtrar: filtrarTurma } = useTurma(todosAlunos)
+  const alunos = filtrarTurma(todosAlunos)
+  const idsDaTurma = new Set(alunos.map((a) => a.id))
   const mentores = pessoas.filter((p) => p.papel === 'mentor' || p.papel === 'ceo')
   const linhas = alunos.map((a) => ({ a, ct: contratos[a.id], s: situacao(contratos[a.id], diasAntes, hoje) }))
   const ordem = { atrasado: 0, hoje: 1, breve: 2, 'sem-data': 3, 'em-dia': 4, inativo: 5 }
@@ -73,7 +77,7 @@ export default function Financeiro({ meuId }) {
   // resumo do mês escolhido
   const ini = hojeISO(mes)
   const fim = hojeISO(somarMeses(mes, 1))
-  const pagosNoMes = pagamentos.filter((p) => p.pago_em && p.pago_em >= ini && p.pago_em < fim)
+  const pagosNoMes = pagamentos.filter((p) => p.pago_em && p.pago_em >= ini && p.pago_em < fim && idsDaTurma.has(p.aluno_id))
   const recebido = pagosNoMes.reduce((t, p) => t + Number(p.valor), 0)
   const aReceber = linhas.filter((l) => l.ct?.proximo_vencimento && l.ct.proximo_vencimento >= ini && l.ct.proximo_vencimento < fim && l.s.tipo !== 'inativo' && l.ct.proximo_vencimento >= hoje)
   const atrasados = linhas.filter((l) => l.s.tipo === 'atrasado')
@@ -100,6 +104,18 @@ export default function Financeiro({ meuId }) {
     else carregar()
   }
 
+  const ativosNaTurma = alunos.filter((a) => contratos[a.id] && contratos[a.id].ativo !== false && contratos[a.id].proximo_vencimento).length
+  async function cobrancaDaTurma(ativo) {
+    if (turma === 'todas') return
+    const texto = ativo
+      ? `Reativar a cobrança dos alunos da turma ${turma} que foram pausados por este botão? Quem já estava sem cobrança (bolsa, saiu) continua sem.`
+      : `Pausar a cobrança de TODOS os alunos da turma ${turma}?\n\nEles param de aparecer em "Cobrar hoje" e não recebem mais lembretes automáticos. O acesso à plataforma continua normal. Dá para reativar depois.`
+    if (!window.confirm(texto)) return
+    const { data, error } = await supabase.rpc('cobranca_da_turma', { p_turma: turma, p_ativo: ativo })
+    if (error) return setErro('Não foi possível: ' + error.message)
+    setAviso(ativo ? `Cobrança reativada para ${data} aluno(s) da turma ${turma}.` : `Cobrança pausada para ${data} aluno(s) da turma ${turma}. O acesso deles continua normal.`)
+    carregar()
+  }
   const listadas = linhasCom.filter((l) => filtro === 'todos' || (filtro === 'cobrar' ? l.voce : filtro === 'breve' ? l.s.tipo === 'breve' || l.s.tipo === 'hoje' : l.s.tipo === filtro))
   const fechar = (recarregar, msg) => {
     setModal(null)
@@ -111,9 +127,18 @@ export default function Financeiro({ meuId }) {
 
   return (
     <section className="secao">
+      <div className="turma-barra">
+        <AbasTurma alunos={todosAlunos} turma={turma} onMudar={mudarTurma} />
+        {turma !== 'todas' && (
+          <div className="linha-botoes" style={{ marginTop: 0 }}>
+            {ativosNaTurma > 0 && <button className="botao pequeno" onClick={() => cobrancaDaTurma(false)}>⏸ Pausar cobrança da turma {turma}</button>}
+            {alunos.some((a) => contratos[a.id]?.pausado_em_massa) && <button className="botao pequeno" onClick={() => cobrancaDaTurma(true)}>▶ Reativar cobrança da turma {turma}</button>}
+          </div>
+        )}
+      </div>
       <div className="comunidade-topo">
         <div>
-          <h2 style={{ margin: 0 }}>Financeiro</h2>
+          <h2 style={{ margin: 0 }}>Financeiro{turma !== 'todas' ? ` · Turma ${turma}` : ''}</h2>
           <p className="suave pequeno" style={{ margin: '2px 0 0' }}>Cada aluno paga a cada 1 mês, contando do último pagamento. O site avisa quem cobrar e monta a mensagem do WhatsApp com o Pix.</p>
         </div>
         <button className="botao fantasma" onClick={() => setModal({ tipo: 'config' })}>⚙️ Pix e mensagens</button>

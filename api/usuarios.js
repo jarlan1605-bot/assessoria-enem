@@ -84,6 +84,8 @@ export default async function handler(req, res) {
       const dados = { nome, email, papel, mentor_id: mentorId }
       const limite = Number(corpo.limite_mensal)
       if (papel === 'aluno' && Number.isFinite(limite) && limite >= 0 && limite <= 60) dados.limite_mensal = limite
+      const turma = Number(corpo.turma)
+      if (papel === 'aluno' && Number.isInteger(turma) && turma >= 2020 && turma <= 2100) dados.turma = turma
 
       // o perfil é criado automaticamente junto com a conta; aqui completamos os dados
       const { error: erroPerfil } = await admin.from('perfis').upsert({ id, ...dados })

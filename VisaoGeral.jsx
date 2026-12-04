@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
 import { CONTEUDOS } from './conteudos'
+import { useTurma, AbasTurma } from './Turmas'
 
 // Visão geral (equipe): todas as métricas de todos os alunos numa tabela só.
 // Clicar num aluno abre o painel completo dele.
@@ -24,17 +25,19 @@ export default function VisaoGeral({ equipe = [], onAbrir }) {
   const [verSuspensos, setVerSuspensos] = useState(false)
 
   useEffect(() => {
-    supabase.rpc('metricas_alunos').then(({ data, error }) => {
+    Promise.all([supabase.rpc('metricas_alunos'), supabase.from('perfis').select('id, turma').eq('papel', 'aluno')]).then(([{ data, error }, t]) => {
       if (error) setErro(error.message)
-      setLista(data ?? [])
+      const turmas = Object.fromEntries((t.data ?? []).map((x) => [x.id, x.turma]))
+      setLista((data ?? []).map((a) => ({ ...a, turma: turmas[a.aluno_id] || 2026 })))
     })
   }, [])
 
+  const { turma, mudar: mudarTurma, filtrar: filtrarTurma } = useTurma(lista ?? [])
   const nomeMentor = (id) => (equipe.find((m) => m.id === id)?.nome || '').split(' ')[0] || '–'
   const linhas = useMemo(() => {
     if (!lista) return []
     const t = busca.trim().toLowerCase()
-    const l = lista
+    const l = filtrarTurma(lista)
       .filter((a) => verSuspensos || !a.suspenso)
       .filter((a) => !t || `${a.nome} ${a.email}`.toLowerCase().includes(t))
       .map((a) => ({
@@ -51,12 +54,12 @@ export default function VisaoGeral({ equipe = [], onAbrir }) {
       const r = typeof a === 'string' ? a.localeCompare(b) : a - b
       return desc ? -r : r
     })
-  }, [lista, periodo, ordem, busca, verSuspensos])
+  }, [lista, periodo, ordem, busca, verSuspensos, turma]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!lista) return <p className="suave">Carregando os alunos…</p>
   if (erro) return <p className="erro">{erro}</p>
 
-  const ativos = lista.filter((a) => !a.suspenso)
+  const ativos = filtrarTurma(lista).filter((a) => !a.suspenso)
   const soma = (k) => ativos.reduce((s, a) => s + (a[k] || 0), 0)
   const semEstudar = ativos.filter((a) => !a.ultima_atividade || Date.now() - new Date(a.ultima_atividade) > 3 * 86400000)
   const nomePeriodo = PERIODOS.find((p) => p[0] === periodo)[1].toLowerCase()
@@ -79,6 +82,7 @@ export default function VisaoGeral({ equipe = [], onAbrir }) {
 
   return (
     <section className="secao vg">
+      <AbasTurma alunos={lista} turma={turma} onMudar={mudarTurma} />
       <div className="pn-grade">
         <Card icone="👥" titulo="Alunos ativos" valor={ativos.length} sub={`${semEstudar.length} sem estudar há 3+ dias`} />
         <Card icone="🧠" titulo="Questões hoje" valor={soma('q_hoje').toLocaleString('pt-BR')} sub={`${soma('q_semana').toLocaleString('pt-BR')} na semana · ${soma('q_mes').toLocaleString('pt-BR')} no mês`} />
